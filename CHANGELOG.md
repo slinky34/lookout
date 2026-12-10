@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.3 - 2026-12-10
+
+Security fixes. Updating is recommended.
+
+- **Other websites can't drive Lookout any more.** Before, a page you visited could make your
+  browser send requests to Lookout (including Update) using a password the browser had
+  saved. Changes are now accepted only from Lookout's own page.
+- **Saved tokens can't be redirected.** Changing the Portainer, ntfy or Gotify address in
+  Settings now asks for the token again, so nobody with access to the dashboard can point
+  it at their own server and receive your Portainer token.
+- Lookout's data file, which holds your tokens, is now readable by its owner only.
+- A warning is logged when `LOOKOUT_PASSWORD` isn't set, and the README has a new
+  "Keep it private" section (including why `:ro` on the Docker socket isn't read-only).
+
 ## 0.4.2 - 2026-11-22
 
 - **Shorter update lists.** Rows in Other updates and on each environment page take less

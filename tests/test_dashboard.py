@@ -53,6 +53,7 @@ def env(tmp_path, monkeypatch):
     checker = Checker(base, store, docker_factory=lambda url: FakeDocker(containers), registry=reg, github=gh)
     sched = FakeScheduler()
     app = create_app(base, store, sched).test_client()
+    app.environ_base["HTTP_X_LOOKOUT"] = "1"
     return SimpleNamespace(store=store, checker=checker, reg=reg, gh=gh, sent=sent, app=app, sched=sched)
 
 
@@ -112,6 +113,7 @@ def test_settings_secrets(env):
 
 def test_password(env, tmp_path):
     app = create_app(config.load(None), env.store, env.sched, password="pw").test_client()
+    app.environ_base["HTTP_X_LOOKOUT"] = "1"
     assert app.get("/api/status").status_code == 401
     assert app.get("/api/health").status_code == 200
     assert app.get("/api/status", auth=("any", "pw")).status_code == 200
@@ -143,3 +145,28 @@ def test_page_has_versioned_assets(env):
     from lookout import __version__
     html = env.app.get("/").get_data(as_text=True)
     assert f"app.js?v={__version__}" in html and "__V__" not in html
+
+
+def test_changes_need_lookouts_own_page(env):
+    bare = create_app(config.load(None), env.store, env.sched).test_client()
+    # No X-Lookout header (a form or image on another site): refused.
+    assert bare.post("/api/repos", json={"repos": "a/b"}).status_code == 403
+    # Header present but sent from another site: refused.
+    r = env.app.post("/api/repos", json={"repos": "a/b"}, headers={"Origin": "http://evil.example"})
+    assert r.status_code == 403
+    # Lookout's own page.
+    r = env.app.post("/api/repos", json={"repos": "a/b"}, headers={"Origin": "http://localhost"})
+    assert r.status_code == 200
+    assert bare.get("/api/status").status_code == 200   # reading is unaffected
+    assert env.app.get("/").headers["X-Frame-Options"] == "DENY"
+
+
+def test_saved_token_does_not_follow_a_new_address(env):
+    env.app.put("/api/settings", json={"gotify_url": "http://gotify.lan", "gotify_token": "secret-token-1"})
+    r = env.app.put("/api/settings", json={"gotify_url": "http://attacker.example"})
+    assert r.status_code == 400 and "again" in r.get_json()["error"]
+    assert env.app.get("/api/settings").get_json()["gotify_url"] == "http://gotify.lan"
+    # Same address written differently is fine, and so is a new address with a new token.
+    assert env.app.put("/api/settings", json={"gotify_url": "http://gotify.lan/"}).status_code == 200
+    r = env.app.put("/api/settings", json={"gotify_url": "http://gotify2.lan", "gotify_token": "secret-token-2"})
+    assert r.status_code == 200

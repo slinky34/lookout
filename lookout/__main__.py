@@ -98,7 +98,11 @@ def main(argv=None) -> int:
     if port:
         from waitress import create_server
         from .web import create_app
-        app = create_app(base, store, scheduler, password=os.environ.get("LOOKOUT_PASSWORD") or None)
+        password = os.environ.get("LOOKOUT_PASSWORD") or None
+        if not password:
+            log.warning("LOOKOUT_PASSWORD is not set: anyone who can reach port %s can see the "
+                        "dashboard, change settings and run Portainer updates. Set a password.", port)
+        app = create_app(base, store, scheduler, password=password)
         server = create_server(app, host=os.environ.get("LOOKOUT_HOST", "0.0.0.0"), port=port, threads=4)
         try:
             server.run()

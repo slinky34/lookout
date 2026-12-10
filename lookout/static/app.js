@@ -21,7 +21,7 @@ function localSet(k, v) { try { localStorage.setItem("lookout." + k, v); } catch
 async function api(method, path, body) {
   const res = await fetch(path, {
     method,
-    headers: body !== undefined ? { "Content-Type": "application/json" } : {},
+    headers: { "X-Lookout": "1", ...(body !== undefined ? { "Content-Type": "application/json" } : {}) },
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   let data = null;

@@ -25,7 +25,8 @@ services:
       # Portainer: watch every environment and update stacks from the dashboard.
       PORTAINER_URL: ${PORTAINER_URL:-}
       PORTAINER_TOKEN: ${PORTAINER_TOKEN:-}
-      # Ask for a password before showing the dashboard (any username works):
+      # Ask for a password before showing the dashboard (any username works).
+      # Set one: the dashboard can redeploy your Portainer stacks.
       LOOKOUT_PASSWORD: ${LOOKOUT_PASSWORD:-}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro

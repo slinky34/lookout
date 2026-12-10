@@ -63,7 +63,8 @@ class Store:
         with self.lock:
             self.path.parent.mkdir(parents=True, exist_ok=True)
             tmp = self.path.with_suffix(self.path.suffix + ".tmp")
-            with open(tmp, "w", encoding="utf-8") as f:
+            # Holds tokens (Portainer, GitHub, notifications): readable by the owner only.
+            with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
                 json.dump(self.data, f, indent=2, sort_keys=True)
             os.replace(tmp, self.path)
 

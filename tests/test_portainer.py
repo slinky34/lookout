@@ -45,6 +45,7 @@ def make(tmp_path, fp, docker_factory, monkeypatch, **portainer):
     checker = Checker(base, store, docker_factory=docker_factory, registry=AnyNewRegistry(), github=FakeGitHub({}))
     sched = FakeScheduler()
     app = create_app(base, store, sched).test_client()
+    app.environ_base["HTTP_X_LOOKOUT"] = "1"
     return store, checker, app, sched
 
 

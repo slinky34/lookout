@@ -126,6 +126,22 @@ Then in Lookout: **Add → Docker host**, enter its address (e.g. `192.168.1.20:
 click **Test connection**. Keep port 2375 on your home network; don't forward it to the
 internet.
 
+## Keep it private
+
+Lookout holds your Portainer token, which can redeploy every stack you run, and it reads
+this server's Docker socket. Treat its dashboard like Portainer itself:
+
+- **Set `LOOKOUT_PASSWORD`.** Without it, anyone who can reach port 18099 can open the
+  dashboard, change settings and press Update. Lookout logs a warning when it's unset.
+- **Don't forward port 18099 to the internet.** Use a VPN or a reverse proxy with its own
+  login if you need it away from home.
+- **`:ro` on the Docker socket doesn't make it read-only.** It only stops the socket file
+  being replaced; the Docker API behind it still accepts any command. For a truly read-only
+  view, run the socket proxy from the next section on this machine too, and point Lookout
+  at it (`DOCKER_HOST=tcp://docker-proxy:2375`) instead of mounting the socket.
+- Saved tokens stay with their server: changing the Portainer, ntfy or Gotify address in
+  the dashboard asks for the token again, so it can't be redirected somewhere else.
+
 ## Settings
 
 Everything is in the dashboard (gear icon): notifications, check interval, GitHub token,
@@ -137,7 +153,7 @@ Environment variables (all optional):
 | Variable | Default | |
 |---|---|---|
 | `LOOKOUT_PORT` | `18099` | Dashboard port. `0` turns the dashboard off |
-| `LOOKOUT_PASSWORD` | | Ask for this password before showing the dashboard (any username) |
+| `LOOKOUT_PASSWORD` | | Ask for this password before showing the dashboard (any username). Strongly recommended |
 | `DISCORD_WEBHOOK_URL`, `NTFY_URL`, `NTFY_TOKEN`, `GOTIFY_URL`, `GOTIFY_TOKEN` | | Starting notification settings |
 | `GITHUB_REPOS` | | Comma-separated repos to add on first start |
 | `GITHUB_TOKEN` | | Raises GitHub's limit from 60 to 5000 checks an hour |

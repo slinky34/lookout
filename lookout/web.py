@@ -96,12 +96,26 @@ def create_app(base_cfg: dict, store: Store, scheduler, password: str | None = N
 
     @app.before_request
     def _auth():
-        if not password or request.path == "/api/health":
+        if request.path == "/api/health":
             return None
-        auth = request.authorization
-        if auth and hmac.compare_digest((auth.password or "").encode(), password.encode()):
-            return None
-        return Response("Login required", 401, {"WWW-Authenticate": 'Basic realm="Lookout"'})
+        if password:
+            auth = request.authorization
+            if not (auth and hmac.compare_digest((auth.password or "").encode(), password.encode())):
+                return Response("Login required", 401, {"WWW-Authenticate": 'Basic realm="Lookout"'})
+        # Changes only from Lookout's own page. Browsers resend a saved password with requests
+        # that other websites trigger, and won't let another site add this header without
+        # Lookout's permission (which it never gives), so a malicious page can't drive updates.
+        if request.method not in ("GET", "HEAD", "OPTIONS"):
+            if request.headers.get("X-Lookout") != "1" or not _same_origin(request):
+                return _err("Cross-site request refused", 403)
+        return None
+
+    @app.after_request
+    def _headers(resp):
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "DENY")
+        resp.headers.setdefault("Referrer-Policy", "same-origin")
+        return resp
 
     def cfg():
         return effective_config(base_cfg, store)
@@ -383,6 +397,9 @@ def create_app(base_cfg: dict, store: Store, scheduler, password: str | None = N
             except ValueError as e:
                 return _err(str(e))
         before = cfg()
+        problem = _moved_secret(before, body)
+        if problem:
+            return _err(problem)
         with store.lock:
             overrides = store.data.setdefault("settings", {})
             for field, (path, kind) in SETTINGS.items():
@@ -423,6 +440,49 @@ def create_app(base_cfg: dict, store: Store, scheduler, password: str | None = N
         return {"results": results}
 
     return app
+
+
+# Address field -> the saved secrets that are sent to that address.
+_PAIRED = {
+    "portainer_url": ("Portainer access token", "portainer_token", [("portainer", "token")]),
+    "ntfy_url": ("ntfy token", "ntfy_token", [("notify", "ntfy", "token"), ("notify", "ntfy", "password")]),
+    "gotify_url": ("Gotify token", "gotify_token", [("notify", "gotify", "token")]),
+}
+
+
+def _norm_url(v) -> str:
+    return str(v or "").strip().rstrip("/").lower()
+
+
+def _moved_secret(current: dict, body: dict) -> str | None:
+    """Saved tokens must not follow an address change to a new server unless entered again.
+
+    Otherwise anyone who can change settings could point Portainer (or ntfy/Gotify) at a
+    server of their own and receive the token Lookout already has.
+    """
+    for field, (label, token_field, secret_paths) in _PAIRED.items():
+        if field not in body:
+            continue
+        path = SETTINGS[field][0]
+        if _norm_url(body[field]) == _norm_url(_get(current, path)) or not _norm_url(body[field]):
+            continue
+        if not any(_get(current, sp) for sp in secret_paths):
+            continue  # nothing saved that could leak
+        if isinstance(body.get(token_field), str) and body[token_field].strip():
+            continue  # a token was entered along with the new address
+        return f"Enter the {label} again when you change its address."
+    return None
+
+
+def _same_origin(req) -> bool:
+    origin = req.headers.get("Origin")
+    if not origin:
+        return req.headers.get("Sec-Fetch-Site") in (None, "same-origin", "none")
+    try:
+        from urllib.parse import urlsplit
+        return urlsplit(origin).netloc.lower() == (req.host or "").lower()
+    except ValueError:
+        return False
 
 
 def _probe(url: str) -> int:
