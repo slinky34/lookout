@@ -200,7 +200,7 @@ LOOKOUT_DATA=./data .venv/bin/python -m lookout --config none   # dashboard on :
 
 This software is provided "as is", without warranty of any kind, as set out in the [license](LICENSE). Use it at your own risk and keep backups of your data.
 
-Lookout is an independent project. It is not affiliated with, endorsed by or sponsored by Docker, Portainer, GitHub, Discord, ntfy, Gotify or any image publisher it checks. All product names and trademarks are the property of their respective owners and are used only to identify the services Lookout works with.
+Lookout is an independent project and is not affiliated with, endorsed by or sponsored by any of the third-party apps or services it works with. All product names and trademarks are the property of their respective owners.
 
 You are responsible for complying with the terms of service of any service you connect, and with the laws that apply to you. Third-party APIs can change or stop working without notice.
 
